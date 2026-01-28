@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>JARVIS Expense PRO Mobile</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style>
+
+*{box-sizing:border-box;}
+
+body{
+margin:0;
+font-family:Segoe UI;
+background:radial-gradient(circle,#081a2b,#000);
+color:#00f6ff;
+}
+
+.panel{
+border:1px solid cyan;
+border-radius:12px;
+padding:15px;
+margin:10px;
+box-shadow:0 0 15px cyan;
+background:rgba(0,0,0,0.75);
+}
+
+.center{
+display:flex;
+justify-content:center;
+align-items:center;
+height:100vh;
+padding:10px;
+}
+
+input,select,button{
+width:100%;
+padding:12px;
+margin-top:8px;
+font-size:16px;
+background:black;
+border:1px solid cyan;
+color:cyan;
+border-radius:6px;
+}
+
+button{
+background:cyan;
+color:black;
+font-weight:bold;
+}
+
+button:hover{background:#00b3cc;}
+
+.hidden{display:none;}
+
+.grid{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+gap:10px;
+}
+
+.table-box{
+overflow-x:auto;
+}
+
+table{
+width:100%;
+min-width:650px;
+border-collapse:collapse;
+}
+
+th,td{
+border:1px solid cyan;
+padding:8px;
+text-align:center;
+}
+
+canvas{
+width:100% !important;
+max-width:100%;
+height:auto !important;
+border:1px solid cyan;
+border-radius:10px;
+background:black;
+}
+
+.logout{
+background:red;
+color:white;
+}
+
+.title{
+text-align:center;
+font-size:22px;
+text-shadow:0 0 10px cyan;
+}
+
+@media(max-width:600px){
+
+.title{font-size:18px;}
+
+.panel{padding:12px;}
+
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+
+<div id="loginPage" class="center">
+
+<div class="panel" style="max-width:350px;width:100%">
+
+<h2 class="title">🔐 JARVIS LOGIN</h2>
+
+<input id="user" placeholder="Username">
+<input id="pass" type="password" placeholder="Password">
+
+<button onclick="login()">LOGIN</button>
+
+</div>
+</div>
+
+<!-- DASHBOARD -->
+
+<div id="dashboard" class="hidden">
+
+<div class="panel">
+
+<b>JARVIS ADMIN DASHBOARD</b>
+<button class="logout" onclick="logout()">LOGOUT</button>
+
+</div>
+
+<!-- ENTRY -->
+
+<div class="panel">
+
+<h3>Add Expense Voucher</h3>
+
+<div class="grid">
+
+<input type="date" id="date">
+<input placeholder="Purpose" id="purpose">
+<input type="number" placeholder="Amount ₹" id="amount">
+<input placeholder="Paid By" id="paidby">
+
+<select id="mode">
+<option value="">Payment Mode</option>
+<option>Credit Card</option>
+<option>Debit Card</option>
+<option>510 Debit Card</option>
+<option>PNB Card</option>
+<option>Cash</option>
+</select>
+
+</div>
+
+<button onclick="saveVoucher()">SAVE VOUCHER</button>
+
+</div>
+
+<!-- SUMMARY -->
+
+<div class="panel">
+
+<h3>Summary</h3>
+
+<div>Total Expense: ₹ <span id="total">0</span></div>
+<div>Total Vouchers: <span id="count">0</span></div>
+
+</div>
+
+<!-- CHARTS -->
+
+<div class="panel">
+
+<h3>Analytics</h3>
+
+<div class="grid">
+
+<canvas id="barChart"></canvas>
+<canvas id="pieChart"></canvas>
+
+</div>
+
+</div>
+
+<!-- TABLE -->
+
+<div class="panel">
+
+<h3>Voucher Records</h3>
+
+<div class="table-box">
+
+<table>
+
+<thead>
+<tr>
+<th>Voucher ID</th>
+<th>Date</th>
+<th>Purpose</th>
+<th>Amount</th>
+<th>Mode</th>
+</tr>
+</thead>
+
+<tbody id="list"></tbody>
+
+</table>
+
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+const USERNAME="admin";
+const PASSWORD="jarvis123";
+
+if(localStorage.getItem("jarvisLogin")=="yes"){
+showDashboard();
+}
+
+function login(){
+
+if(user.value==USERNAME && pass.value==PASSWORD){
+
+localStorage.setItem("jarvisLogin","yes");
+showDashboard();
+
+}else alert("Wrong Login");
+
+}
+
+function logout(){
+localStorage.removeItem("jarvisLogin");
+location.reload();
+}
+
+function showDashboard(){
+loginPage.classList.add("hidden");
+dashboard.classList.remove("hidden");
+loadData();
+}
+
+// DATE AUTO
+date.valueAsDate=new Date();
+
+// SAVE
+
+function saveVoucher(){
+
+let data=JSON.parse(localStorage.getItem("jarvisExpense"))||[];
+
+let voucherId="JV-"+Date.now();
+
+let obj={
+id:voucherId,
+date:date.value,
+purpose:purpose.value,
+amount:amount.value,
+paidby:paidby.value,
+mode:mode.value
+};
+
+if(!obj.date||!obj.purpose||!obj.amount||!obj.mode){
+alert("Fill all fields");
+return;
+}
+
+data.push(obj);
+
+localStorage.setItem("jarvisExpense",JSON.stringify(data));
+
+purpose.value="";
+amount.value="";
+paidby.value="";
+mode.value="";
+
+loadData();
+
+}
+
+// LOAD
+
+function loadData(){
+
+let data=JSON.parse(localStorage.getItem("jarvisExpense"))||[];
+
+let html="";
+let total=0;
+
+let modeCount={};
+
+data.forEach(x=>{
+
+total+=parseFloat(x.amount);
+
+modeCount[x.mode]=(modeCount[x.mode]||0)+parseFloat(x.amount);
+
+html+=`
+<tr>
+<td>${x.id}</td>
+<td>${x.date}</td>
+<td>${x.purpose}</td>
+<td>${x.amount}</td>
+<td>${x.mode}</td>
+</tr>
+`;
+
+});
+
+list.innerHTML=html;
+document.getElementById("total").innerText=total.toFixed(2);
+document.getElementById("count").innerText=data.length;
+
+drawBar(data);
+drawPie(modeCount);
+
+}
+
+// BAR CHART
+
+function drawBar(data){
+
+let canvas=barChart;
+let ctx=canvas.getContext("2d");
+
+canvas.width=canvas.parentElement.clientWidth;
+canvas.height=250;
+
+ctx.clearRect(0,0,canvas.width,canvas.height);
+
+let months={};
+
+data.forEach(x=>{
+let m=x.date.substring(0,7);
+months[m]=(months[m]||0)+parseFloat(x.amount);
+});
+
+let keys=Object.keys(months);
+let values=Object.values(months);
+
+let max=Math.max(...values,10);
+
+let barW=canvas.width/(keys.length*2);
+
+keys.forEach((k,i)=>{
+
+let h=(values[i]/max)*180;
+
+let x=i*(barW*2)+20;
+
+ctx.fillStyle="cyan";
+ctx.fillRect(x,220-h,barW,h);
+
+ctx.fillStyle="white";
+ctx.fillText(k,x,240);
+
+});
+
+}
+
+// PIE
+
+function drawPie(obj){
+
+let canvas=pieChart;
+let ctx=canvas.getContext("2d");
+
+canvas.width=canvas.parentElement.clientWidth;
+canvas.height=250;
+
+ctx.clearRect(0,0,canvas.width,canvas.height);
+
+let total=0;
+Object.values(obj).forEach(v=>total+=v);
+
+let start=0;
+
+let cx=canvas.width/2;
+let cy=125;
+
+Object.keys(obj).forEach(k=>{
+
+let slice=(obj[k]/total)*Math.PI*2;
+
+ctx.beginPath();
+ctx.moveTo(cx,cy);
+ctx.arc(cx,cy,90,start,start+slice);
+ctx.fillStyle=randomColor();
+ctx.fill();
+
+start+=slice;
+
+});
+
+}
+
+function randomColor(){
+return `hsl(${Math.random()*360},100%,50%)`;
+}
+
+</script>
+
+</body>
+</html>
